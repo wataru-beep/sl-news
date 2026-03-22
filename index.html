@@ -1,0 +1,484 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="SL News">
+  <title>スリランカ ニュース</title>
+  <style>
+    :root {
+      --bg: #f2f2f7;
+      --card: #ffffff;
+      --primary: #1a6b3c;
+      --text: #1d1d1f;
+      --sub: #6e6e73;
+      --border: #e0e0e5;
+      --tag-bg: #eaf4ee;
+      --tag-text: #1a6b3c;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Helvetica Neue', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding-bottom: calc(20px + env(safe-area-inset-bottom));
+    }
+
+    /* ヘッダー */
+    header {
+      background: var(--primary);
+      color: white;
+      padding: 14px 16px 10px;
+      padding-top: calc(14px + env(safe-area-inset-top));
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.25);
+    }
+    .header-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 10px;
+    }
+    .header-title { display: flex; align-items: center; gap: 8px; }
+    .flag { font-size: 20px; }
+    h1 { font-size: 17px; font-weight: 700; }
+    .subtitle { font-size: 10px; opacity: 0.7; margin-top: 2px; }
+    #refresh-btn {
+      background: rgba(255,255,255,0.2);
+      border: none;
+      color: white;
+      padding: 6px 13px;
+      border-radius: 18px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+    #refresh-btn:active { background: rgba(255,255,255,0.35); }
+    #refresh-btn.loading { opacity: 0.5; pointer-events: none; }
+    .spin-icon { display: inline-block; }
+    .spin-icon.active { animation: spin 0.9s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* タブ */
+    .tabs {
+      display: flex;
+      gap: 5px;
+      overflow-x: auto;
+      scrollbar-width: none;
+      padding-bottom: 2px;
+    }
+    .tabs::-webkit-scrollbar { display: none; }
+    .tab {
+      background: rgba(255,255,255,0.18);
+      border: none;
+      color: rgba(255,255,255,0.85);
+      padding: 5px 11px;
+      border-radius: 13px;
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .tab.active { background: white; color: var(--primary); font-weight: 700; }
+
+    /* 翻訳トグル */
+    .trans-bar {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 8px;
+      padding: 8px 16px 4px;
+    }
+    .trans-label { font-size: 12px; color: var(--sub); }
+    .toggle { position: relative; width: 40px; height: 22px; }
+    .toggle input { opacity: 0; width: 0; height: 0; }
+    .slider {
+      position: absolute;
+      cursor: pointer;
+      inset: 0;
+      background: #ccc;
+      border-radius: 22px;
+      transition: 0.3s;
+    }
+    .slider:before {
+      content: "";
+      position: absolute;
+      width: 16px; height: 16px;
+      left: 3px; bottom: 3px;
+      background: white;
+      border-radius: 50%;
+      transition: 0.3s;
+    }
+    input:checked + .slider { background: var(--primary); }
+    input:checked + .slider:before { transform: translateX(18px); }
+
+    /* ステータス */
+    #status {
+      text-align: center;
+      font-size: 11px;
+      color: var(--sub);
+      padding: 4px 16px 0;
+      min-height: 18px;
+    }
+
+    /* コンテナ */
+    #news-container { padding: 10px 14px; }
+
+    /* カテゴリ見出し */
+    .cat-header {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      padding: 14px 2px 6px;
+    }
+    .cat-name { font-size: 13px; font-weight: 700; color: var(--primary); }
+    .cat-count {
+      background: var(--tag-bg);
+      color: var(--tag-text);
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 10px;
+    }
+
+    /* カード */
+    .news-card {
+      display: block;
+      background: var(--card);
+      border-radius: 12px;
+      padding: 13px 14px;
+      margin-bottom: 8px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.07);
+      text-decoration: none;
+      color: inherit;
+      transition: transform 0.12s;
+    }
+    .news-card:active { transform: scale(0.98); }
+    .card-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 5px;
+    }
+    .card-time { font-size: 11px; color: var(--sub); }
+    .card-tag {
+      font-size: 10px;
+      font-weight: 600;
+      color: var(--tag-text);
+      background: var(--tag-bg);
+      padding: 2px 7px;
+      border-radius: 8px;
+    }
+    .card-title {
+      font-size: 15px;
+      font-weight: 600;
+      line-height: 1.4;
+      margin-bottom: 5px;
+    }
+    .card-title.pending { color: var(--sub); font-style: italic; }
+    .card-desc {
+      font-size: 13px;
+      color: var(--sub);
+      line-height: 1.5;
+    }
+    .card-more {
+      margin-top: 7px;
+      font-size: 12px;
+      color: var(--primary);
+      font-weight: 500;
+    }
+
+    /* ローディング・エラー */
+    .center-msg {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 60px 20px;
+      gap: 14px;
+      color: var(--sub);
+      font-size: 14px;
+      text-align: center;
+    }
+    .spinner {
+      width: 34px; height: 34px;
+      border: 3px solid var(--border);
+      border-top-color: var(--primary);
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+    }
+
+    footer {
+      text-align: center;
+      padding: 16px;
+      font-size: 11px;
+      color: var(--sub);
+    }
+    footer a { color: var(--primary); text-decoration: none; }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="header-row">
+    <div class="header-title">
+      <span class="flag">🇱🇰</span>
+      <div>
+        <h1>スリランカ ニュース</h1>
+        <div class="subtitle">Newswire.lk — Karunakarala Ayurveda Resort</div>
+      </div>
+    </div>
+    <button id="refresh-btn" onclick="loadNews()">
+      <span class="spin-icon" id="spin-icon">↻</span> 更新
+    </button>
+  </div>
+  <div class="tabs">
+    <button class="tab active" onclick="setTab('all',this)">すべて</button>
+    <button class="tab" onclick="setTab('政治',this)">🏛️ 政治</button>
+    <button class="tab" onclick="setTab('経済',this)">📈 経済</button>
+    <button class="tab" onclick="setTab('観光',this)">✈️ 観光</button>
+    <button class="tab" onclick="setTab('リゾート経営',this)">🌿 リゾート経営</button>
+    <button class="tab" onclick="setTab('その他',this)">📰 その他</button>
+  </div>
+</header>
+
+<div class="trans-bar">
+  <span class="trans-label">日本語翻訳</span>
+  <label class="toggle">
+    <input type="checkbox" id="trans-toggle" checked onchange="onToggleTranslation()">
+    <span class="slider"></span>
+  </label>
+</div>
+<div id="status"></div>
+<div id="news-container"></div>
+<footer>配信元: <a href="https://www.newswire.lk" target="_blank">Newswire.lk</a></footer>
+
+<script>
+// ─── 設定 ───────────────────────────────────────────────
+const RSS2JSON = 'https://api.rss2json.com/v1/api.json?rss_url=https%3A%2F%2Fwww.newswire.lk%2Ffeed%2F';
+
+const EXCLUDE = ['cricket','cricwire','ipl','psl','t20','netball','football','rugby','yamu'];
+
+const CATS = {
+  '政治': ['president','parliament','minister','government','govt','election',
+           'political','cabinet','opposition','akd','dissanayake','sajith',
+           'ranil','policy','court','police','military','army'],
+  '経済': ['economy','economic','inflation','gdp','imf','debt','fuel','price',
+           'rupee','dollar','forex','export','import','trade','tax','budget',
+           'finance','bank','energy','electricity','power','sinopec','petroleum',
+           'oil','cost','interest rate'],
+  '観光': ['tourism','tourist','hotel','resort','travel','visa','airport',
+           'airline','srilankan airlines','arrivals','hospitality','ayurveda','spa'],
+  'リゾート経営': ['weather','flood','drought','health','medical','disease','outbreak',
+                  'safety','security','crime','water','labor','worker','exchange rate',
+                  'usd','euro','wellness'],
+};
+
+// ─── 状態 ───────────────────────────────────────────────
+let articles = [];
+let currentTab = 'all';
+let translateOn = true;
+let lastUpdated = null;
+
+// ─── RSS取得 ─────────────────────────────────────────────
+async function fetchNews() {
+  const res = await fetch(RSS2JSON);
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const data = await res.json();
+  if (data.status !== 'ok') throw new Error(data.message || 'RSS取得エラー');
+  return data.items || [];
+}
+
+function stripHtml(s) {
+  return (s || '').replace(/<[^>]+>/g,' ').replace(/\s+/g,' ').trim();
+}
+
+function categorize(title, desc) {
+  const t = (title + ' ' + desc).toLowerCase();
+  if (EXCLUDE.some(k => t.includes(k))) return null;
+  for (const [cat, keys] of Object.entries(CATS)) {
+    if (keys.some(k => t.includes(k))) return cat;
+  }
+  return 'その他';
+}
+
+function timeAgo(pubDate) {
+  try {
+    const d = new Date(pubDate.replace(' ','T') + 'Z'); // UTC
+    const jst = new Date(d.getTime() + 9*3600*1000);
+    const now = new Date(Date.now() + 9*3600*1000);
+    const diffH = Math.floor((now - jst) / 3600000);
+    if (diffH < 1) return '数分前';
+    if (diffH < 24) return `${diffH}時間前`;
+    const mm = String(jst.getUTCMonth()+1).padStart(2,'0');
+    const dd = String(jst.getUTCDate()).padStart(2,'0');
+    const hh = String(jst.getUTCHours()).padStart(2,'0');
+    const mn = String(jst.getUTCMinutes()).padStart(2,'0');
+    return `${mm}/${dd} ${hh}:${mn}`;
+  } catch { return ''; }
+}
+
+// ─── Google翻訳 ──────────────────────────────────────────
+async function translate(text) {
+  if (!text) return '';
+  try {
+    const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl=ja&dt=t&q=${encodeURIComponent(text)}`;
+    const r = await fetch(url);
+    const d = await r.json();
+    return d[0].map(s => s[0]).join('');
+  } catch { return text; }
+}
+
+// ─── ニュース読み込み ─────────────────────────────────────
+async function loadNews() {
+  const btn = document.getElementById('refresh-btn');
+  const spin = document.getElementById('spin-icon');
+  btn.classList.add('loading');
+  spin.classList.add('active');
+  setStatus('');
+  showLoading();
+
+  try {
+    const items = await fetchNews();
+    articles = [];
+
+    for (const item of items) {
+      const title = item.title || '';
+      const link  = item.link  || '';
+      const pub   = item.pubDate || '';
+      const desc  = stripHtml(item.description || '').slice(0, 220);
+      const cat   = categorize(title, desc);
+      if (!cat) continue;
+
+      articles.push({ title, link, pub, desc, cat,
+        timeStr: timeAgo(pub),
+        titleJa: null, descJa: null, pending: false });
+    }
+
+    lastUpdated = new Date();
+    render();
+    if (translateOn) translateAll();
+
+  } catch(e) {
+    document.getElementById('news-container').innerHTML =
+      `<div class="center-msg"><div>⚠️</div><div>ニュースの取得に失敗しました。<br>再度お試しください。<br><small>${e.message}</small></div></div>`;
+  } finally {
+    btn.classList.remove('loading');
+    spin.classList.remove('active');
+  }
+}
+
+// ─── 翻訳（バックグラウンド） ─────────────────────────────
+async function translateAll() {
+  const todo = articles.filter(a => !a.titleJa);
+  for (let i = 0; i < todo.length; i += 4) {
+    const batch = todo.slice(i, i+4);
+    batch.forEach(a => a.pending = true);
+    await Promise.all(batch.map(async a => {
+      [a.titleJa, a.descJa] = await Promise.all([translate(a.title), translate(a.desc)]);
+      a.pending = false;
+    }));
+    render();
+    await new Promise(r => setTimeout(r, 150));
+  }
+}
+
+// ─── 描画 ─────────────────────────────────────────────────
+function render() {
+  const list = currentTab === 'all' ? articles : articles.filter(a => a.cat === currentTab);
+  const container = document.getElementById('news-container');
+
+  if (list.length === 0) {
+    container.innerHTML = '<div class="center-msg">該当するニュースはありません</div>';
+    setStatus('');
+    return;
+  }
+
+  const ORDER = ['政治','経済','観光','リゾート経営','その他'];
+  let html = '';
+
+  if (currentTab === 'all') {
+    const grouped = {};
+    for (const a of list) { (grouped[a.cat] = grouped[a.cat]||[]).push(a); }
+    for (const cat of ORDER) {
+      if (!grouped[cat]?.length) continue;
+      html += `<div class="cat-header"><span>${catEmoji(cat)}</span><span class="cat-name">${cat}</span><span class="cat-count">${grouped[cat].length}件</span></div>`;
+      grouped[cat].forEach(a => { html += cardHtml(a); });
+    }
+  } else {
+    list.forEach(a => { html += cardHtml(a); });
+  }
+
+  container.innerHTML = html;
+
+  // ステータス更新
+  if (lastUpdated) {
+    const h = String(lastUpdated.getHours()).padStart(2,'0');
+    const m = String(lastUpdated.getMinutes()).padStart(2,'0');
+    const done = articles.filter(a => a.titleJa).length;
+    const total = articles.length;
+    const ts = translateOn
+      ? (done < total ? ` ｜ 翻訳中 ${done}/${total}` : ' ｜ 翻訳完了')
+      : ' ｜ 翻訳OFF';
+    setStatus(`最終更新 ${h}:${m}${ts}`);
+  }
+}
+
+function cardHtml(a) {
+  const title = translateOn ? (a.titleJa || (a.pending ? '翻訳中...' : a.title)) : a.title;
+  const desc  = translateOn ? (a.descJa  || (a.pending ? '' : a.desc))  : a.desc;
+  const titleCls = (a.pending && translateOn && !a.titleJa) ? 'card-title pending' : 'card-title';
+  return `<a class="news-card" href="${esc(a.link)}" target="_blank" rel="noopener">
+    <div class="card-meta">
+      <span class="card-time">${esc(a.timeStr)}</span>
+      <span class="card-tag">${esc(a.cat)}</span>
+    </div>
+    <div class="${titleCls}">${esc(title)}</div>
+    ${desc ? `<div class="card-desc">${esc(desc)}</div>` : ''}
+    <div class="card-more">記事を読む →</div>
+  </a>`;
+}
+
+function catEmoji(c) {
+  return {'政治':'🏛️','経済':'📈','観光':'✈️','リゾート経営':'🌿','その他':'📰'}[c]||'';
+}
+
+function esc(s) {
+  return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+function showLoading() {
+  document.getElementById('news-container').innerHTML =
+    '<div class="center-msg"><div class="spinner"></div><div>ニュースを取得中...</div></div>';
+}
+
+function setStatus(s) {
+  document.getElementById('status').textContent = s;
+}
+
+// ─── タブ・トグル ─────────────────────────────────────────
+function setTab(cat, el) {
+  currentTab = cat;
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  el.classList.add('active');
+  render();
+}
+
+function onToggleTranslation() {
+  translateOn = document.getElementById('trans-toggle').checked;
+  if (translateOn && articles.some(a => !a.titleJa)) translateAll();
+  else render();
+}
+
+// ─── 起動 ─────────────────────────────────────────────────
+loadNews();
+</script>
+</body>
+</html>
